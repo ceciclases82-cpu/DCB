@@ -385,16 +385,22 @@ def render_guide() -> None:
 
 def render_explore() -> None:
     render_section_intro("Explorar relaciones", "Seleccione un bloque, una variable y un rezago. El dispositivo ajusta automáticamente la muestra válida para cada comparación.")
-    c1, c2, c3, c4 = st.columns([1.45, 1.05, 0.9, 1.0])
+    c1, c2, c3 = st.columns([1.55, 1.1, 1.0])
     with c1:
         group = st.selectbox("Bloque y frecuencia", list(RELATION_GROUPS.keys()))
     sheet_name = SHEET_BY_GROUP[group]
     with c2:
         variable = st.selectbox("Variable explicativa", RELATION_GROUPS[group], format_func=lambda x: DISPLAY_NAMES[x])
     with c3:
-        lag = st.slider("Rezago", min_value=0, max_value=available_lags(sheet_name), value=0)
-    with c4:
         sample_mode = st.selectbox("Muestra", ["Muestra completa", "Sin pandemia", "Pre-pandemia", "Post-pandemia"])
+
+    chart_placeholder = st.container()
+    lag = st.select_slider(
+        "Rezago",
+        options=list(range(available_lags(sheet_name) + 1)),
+        value=0,
+        help="Seleccione el rezago de a un período por vez.",
+    )
 
     df, y_name, x_name = build_relation(sheet_name, variable, lag)
     df = subset_period(df, sample_mode)
@@ -409,16 +415,17 @@ def render_explore() -> None:
     m4.metric("R²", metric_text(stats["r2"]))
     st.markdown('</div>', unsafe_allow_html=True)
 
-    tab1, tab2 = st.tabs(["Serie temporal", "Dispersión"])
-    with tab1:
-        st.plotly_chart(make_time_series(df, y_name, x_name), use_container_width=True)
-        st.caption("La lectura temporal permite identificar sincronías, rezagos, quiebres de régimen y diferencias entre períodos.")
-    with tab2:
-        st.plotly_chart(make_scatter(df, stats, y_name, x_name, invert_axes=invert_axes), use_container_width=True)
-        if invert_axes:
-            st.caption("En la tasa de interés se invierten los ejes para respetar la lógica del TP: tasa en el eje vertical e inflación en el eje horizontal.")
-        else:
-            st.caption("La línea de 45° es una referencia visual. La interpretación debe complementarse con la pendiente, el R² y el contexto económico.")
+    with chart_placeholder:
+        tab1, tab2 = st.tabs(["Serie temporal", "Dispersión"])
+        with tab1:
+            st.plotly_chart(make_time_series(df, y_name, x_name), use_container_width=True)
+            st.caption("La lectura temporal permite identificar sincronías, rezagos, quiebres de régimen y diferencias entre períodos.")
+        with tab2:
+            st.plotly_chart(make_scatter(df, stats, y_name, x_name, invert_axes=invert_axes), use_container_width=True)
+            if invert_axes:
+                st.caption("En la tasa de interés se invierten los ejes para respetar la lógica del TP: tasa en el eje vertical e inflación en el eje horizontal.")
+            else:
+                st.caption("La línea de 45° es una referencia visual. La interpretación debe complementarse con la pendiente, el R² y el contexto económico.")
 
     st.info("Sugerencia de lectura: comparar primero el comportamiento visual de la relación, luego examinar correlación y R², y recién después formular una conclusión teórica.")
 
